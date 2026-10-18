@@ -12,7 +12,7 @@ export default async function CampaignsCalendarPage() {
   const campaigns = await prisma.campaign.findMany({
     // scheduledAt conserva la fecha original incluso después de completar o
     // fallar el envío; así el calendario funciona también como historial.
-    where: { scheduledAt: { not: null } },
+    where: { scheduledAt: { not: null }, oculta: false },
     select: {
       id: true,
       nombre: true,

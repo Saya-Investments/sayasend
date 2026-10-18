@@ -103,6 +103,8 @@ model Campaign {
   bot_vinculada_at       DateTime?            @db.Timestamptz(6)
   /// Contactos que no entraron por el Bot Educador: [{codigoAsociado, numDoc, nombre, motivo}].
   excluidos_bot          Json?
+  /// true: no aparece en la lista ni en el calendario de campañas (no se borra).
+  oculta                 Boolean              @default(false)
   campaignContacts       CampaignContact[]
   template               Template             @relation(fields: [templateId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   mensajeOuts            MensajeOut[]

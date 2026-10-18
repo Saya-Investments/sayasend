@@ -15,6 +15,8 @@ export default async function CampaignsPage() {
   // calcularlas acá para todas las campañas hacía que la página tardara
   // segundos y se cayera por timeout.
   const campaigns = await prisma.campaign.findMany({
+    // Las ocultas siguen en la base, solo no se listan.
+    where: { oculta: false },
     select: {
       id: true,
       nombre: true,
