@@ -52,7 +52,8 @@ export async function GET(request: NextRequest) {
   try {
     const result = await correrBienvenidaPreadmision(modo)
 
-    if (modo !== 'simular') {
+    // Fines de semana y festivos no hay sorteo ni correo: solo se acumula.
+    if (modo !== 'simular' && result.estado !== 'no_habil') {
       await sendPreadmisionEmail({
         hoy: result.hoy,
         asamblea: result.asamblea,

@@ -1,7 +1,7 @@
 import { Prisma } from '@prisma/client'
 
 import { queryInscritosPreadmision } from '@/lib/bigquery'
-import { proximaAsamblea, hoyEnColombia } from '@/lib/calendario-colombia'
+import { desdeTexto, esDiaHabil, proximaAsamblea, hoyEnColombia } from '@/lib/calendario-colombia'
 import { freezeCampaignContacts } from '@/lib/campaign-contacts'
 import { excludeForBot } from '@/lib/exclusiones-bot'
 import { sincronizarSorteoBigQuery, type SincronizacionBigQuery } from '@/lib/preadmision-bigquery'
@@ -55,7 +55,9 @@ export type ResultadoCorrida = {
   yaSorteados: number
   excluidos: Array<PersonaResumen & { motivo: string }>
   pendientes: number
-  estado: 'esperando' | 'sorteado'
+  // no_habil: sábado, domingo o festivo en Colombia; no se sortea y los
+  // inscritos se acumulan para el siguiente día hábil.
+  estado: 'no_habil' | 'esperando' | 'sorteado'
   retadores: PersonaResumen[]
   convencional: PersonaResumen[]
   campaignId: string | null
@@ -184,6 +186,10 @@ export async function correrBienvenidaPreadmision(modo: ModoCorrida, hoy = hoyEn
     yaSorteados: yaSorteados.size,
     excluidos,
     pendientes: elegibles.length,
+  }
+
+  if (!esDiaHabil(desdeTexto(hoy))) {
+    return { ...base, estado: 'no_habil', retadores: [], convencional: [], campaignId: null, campaignNombre: null, bigquery: SIN_SUBIDA }
   }
 
   if (elegibles.length < MINIMO_PARA_SORTEAR) {
