@@ -204,6 +204,7 @@ export async function getBigQueryContacts(filters: {
   estrategia?: string | string[]
   frente?: string | string[]
   rangoMonto?: string | string[]
+  fecha1raAsamblea?: string | string[]
   gestionType?: 'gestion_m0' | 'gestion_cobranza'
 }) {
   const queryParams = new URLSearchParams({
@@ -223,6 +224,7 @@ export async function getBigQueryContacts(filters: {
   appendMulti('estrategia', filters.estrategia)
   appendMulti('frente', filters.frente)
   appendMulti('rangoMonto', filters.rangoMonto)
+  appendMulti('fecha1raAsamblea', filters.fecha1raAsamblea)
   if (filters.gestionType) queryParams.append('gestionType', filters.gestionType)
 
   return internalApiCall(`/api/bigquery/contacts?${queryParams.toString()}`)
@@ -241,4 +243,10 @@ export async function getBigQueryEstrategias(databaseName: string) {
 export async function getBigQueryRangoMontos(databaseName: string) {
   const queryParams = new URLSearchParams({ databaseName })
   return internalApiCall(`/api/bigquery/rango-montos?${queryParams.toString()}`)
+}
+
+// Fechas distintas de Fec_1raAsamb en la tabla ("YYYY-MM-DD").
+export async function getBigQueryFechas1raAsamblea(databaseName: string) {
+  const queryParams = new URLSearchParams({ databaseName })
+  return internalApiCall(`/api/bigquery/fechas-1ra-asamblea?${queryParams.toString()}`)
 }

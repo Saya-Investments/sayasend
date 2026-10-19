@@ -138,6 +138,7 @@ export async function POST(request: NextRequest) {
           estrategiaFilter: serializeFilterValue(body.segmentFilters.estrategia),
           frenteFilter: serializeFilterValue(body.segmentFilters.frente),
           rangoMontoFilter: serializeFilterValue(body.segmentFilters.rangoMonto),
+          fecha1raAsambleaFilter: serializeFilterValue(body.segmentFilters.fecha1raAsamblea),
           variableMappings: body.variableMappings ?? {},
           totalContacts: contacts.length,
           status: 'draft',

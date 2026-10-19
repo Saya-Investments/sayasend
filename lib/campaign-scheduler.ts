@@ -44,6 +44,8 @@ type DueCampaign = {
   segmentoFilter: string | null
   estrategiaFilter: string | null
   frenteFilter: string | null
+  rangoMontoFilter: string | null
+  fecha1raAsambleaFilter: string | null
   fechaVencimientoManual: Date | null
   fechaAsambleaManual: Date | null
   etapa_bot: string | null
@@ -95,10 +97,14 @@ async function refreshCampaignContacts(campaign: DueCampaign): Promise<number> {
   const segmento = parseFilterValue(campaign.segmentoFilter)
   const estrategia = parseFilterValue(campaign.estrategiaFilter)
   const frente = parseFilterValue(campaign.frenteFilter)
+  const rangoMonto = parseFilterValue(campaign.rangoMontoFilter)
+  const fecha1raAsamblea = parseFilterValue(campaign.fecha1raAsambleaFilter)
   const filters = {
     segmento: segmento.length > 0 ? segmento : undefined,
     estrategia: estrategia.length > 0 ? estrategia : undefined,
     frente: frente.length > 0 ? frente : undefined,
+    rangoMonto: rangoMonto.length > 0 ? rangoMonto : undefined,
+    fecha1raAsamblea: fecha1raAsamblea.length > 0 ? fecha1raAsamblea : undefined,
   }
 
   const payload =
@@ -161,6 +167,8 @@ export async function sendDueScheduledCampaigns(limit = 5) {
       segmentoFilter: true,
       estrategiaFilter: true,
       frenteFilter: true,
+      rangoMontoFilter: true,
+      fecha1raAsambleaFilter: true,
       fechaVencimientoManual: true,
       fechaAsambleaManual: true,
       etapa_bot: true,

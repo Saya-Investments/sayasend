@@ -55,6 +55,7 @@ export interface Campaign {
     estrategia?: string | string[]
     frente?: string | string[]
     rangoMonto?: string | string[]
+    fecha1raAsamblea?: string | string[]
   }
   variableMappings: {
     [variablePlaceholder: string]: string
@@ -122,6 +123,8 @@ export interface CreateCampaignPayload {
     estrategia?: string | string[]
     frente?: string | string[]
     rangoMonto?: string | string[]
+    // Fechas "YYYY-MM-DD" de Fec_1raAsamb (fecha de 1ra asamblea).
+    fecha1raAsamblea?: string | string[]
   }
   variableMappings: {
     [variablePlaceholder: string]: string

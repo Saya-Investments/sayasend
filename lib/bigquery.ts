@@ -51,6 +51,17 @@ export type BigQueryContactFilters = {
   estrategia?: string | string[]
   frente?: string | string[]
   rangoMonto?: string | string[]
+  // Fechas "YYYY-MM-DD" de la columna Fec_1raAsamb (fecha de 1ra asamblea).
+  fecha1raAsamblea?: string | string[]
+}
+
+// Las fechas del filtro viajan como texto "YYYY-MM-DD" y se comparan contra la
+// columna ya formateada: mandar el parámetro como DATE hace que el cliente lo
+// envíe mal y la consulta vuelva vacía sin error (ver `cicloDeAsamblea`).
+const FECHA_ISO_PATTERN = /^\d{4}-\d{2}-\d{2}$/
+
+function toFechaFilterList(value?: string | string[]): string[] {
+  return toFilterList(value).filter((v) => FECHA_ISO_PATTERN.test(v))
 }
 
 // Normaliza un filtro (string único, arreglo o undefined) a una lista de
@@ -311,6 +322,28 @@ export async function listBigQueryRangoMontos(tableName: string): Promise<string
     .filter((value): value is string => value !== null)
 }
 
+// Fechas distintas de 1ra asamblea en la tabla, como "YYYY-MM-DD" y de la más
+// reciente a la más antigua (las próximas asambleas son las que se filtran).
+export async function listBigQueryFechas1raAsamblea(tableName: string): Promise<string[]> {
+  validateTableName(tableName)
+
+  const query = `
+    SELECT DISTINCT FORMAT_DATE('%Y-%m-%d', SAFE_CAST(\`Fec_1raAsamb\` AS DATE)) AS fecha
+    FROM \`${BIGQUERY_PROJECT_ID}.${BIGQUERY_DATASET_ID}.${tableName}\`
+    WHERE SAFE_CAST(\`Fec_1raAsamb\` AS DATE) IS NOT NULL
+    ORDER BY fecha DESC
+  `
+
+  const [rows] = await getBigQueryClient().query({ query })
+
+  return rows
+    .map((row) => {
+      const serialized = serializeBigQueryValue(row) as Record<string, unknown>
+      return toNullableString(serialized.fecha)
+    })
+    .filter((value): value is string => value !== null)
+}
+
 export async function queryBigQueryContactsCobranza(
   tableName: string,
   filters: BigQueryContactFilters,
@@ -342,6 +375,14 @@ export async function queryBigQueryContactsCobranza(
   if (rangoMontos.length > 0) {
     clauses.push('CAST(src.`rango_monto` AS STRING) IN UNNEST(@rangoMonto)')
     params.rangoMonto = rangoMontos
+  }
+
+  const fechas1raAsamblea = toFechaFilterList(filters.fecha1raAsamblea)
+  if (fechas1raAsamblea.length > 0) {
+    clauses.push(
+      "FORMAT_DATE('%Y-%m-%d', SAFE_CAST(src.`Fec_1raAsamb` AS DATE)) IN UNNEST(@fecha1raAsamblea)",
+    )
+    params.fecha1raAsamblea = fechas1raAsamblea
   }
 
   const whereClause = clauses.length > 0 ? `AND ${clauses.join(' AND ')}` : ''
@@ -572,6 +613,14 @@ export async function queryBigQueryContacts(
   if (rangoMontos.length > 0) {
     clauses.push('CAST(src.`rango_monto` AS STRING) IN UNNEST(@rangoMonto)')
     params.rangoMonto = rangoMontos
+  }
+
+  const fechas1raAsamblea = toFechaFilterList(filters.fecha1raAsamblea)
+  if (fechas1raAsamblea.length > 0) {
+    clauses.push(
+      "FORMAT_DATE('%Y-%m-%d', SAFE_CAST(src.`Fec_1raAsamb` AS DATE)) IN UNNEST(@fecha1raAsamblea)",
+    )
+    params.fecha1raAsamblea = fechas1raAsamblea
   }
 
   const whereClause = clauses.length > 0 ? `AND ${clauses.join(' AND ')}` : ''

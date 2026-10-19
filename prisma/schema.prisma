@@ -96,6 +96,8 @@ model Campaign {
   refreshOnSend          Boolean              @default(false) @map("refresh_on_send")
   gestionType            String?              @map("gestion_type") @db.VarChar(20)
   rangoMontoFilter       String?              @map("rango_monto_filter")
+  /// Filtro por Fec_1raAsamb ("YYYY-MM-DD" o arreglo JSON de fechas).
+  fecha1raAsambleaFilter String?              @map("fecha_1ra_asamblea_filter")
   fechaVencimientoManual DateTime?            @map("fecha_vencimiento_manual") @db.Date
   fechaAsambleaManual    DateTime?            @map("fecha_asamblea_manual") @db.Date
   etapa_bot              String?              @db.VarChar(20)

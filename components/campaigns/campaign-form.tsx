@@ -10,6 +10,7 @@ import {
   getBigQueryContacts,
   getBigQueryDatabases,
   getBigQueryEstrategias,
+  getBigQueryFechas1raAsamblea,
   getBigQueryFrentes,
   getBigQueryRangoMontos,
   getExclusionesBot,
@@ -123,6 +124,10 @@ export function CampaignForm() {
   const [isLoadingEstrategias, setIsLoadingEstrategias] = useState(false)
   const [rangoMontos, setRangoMontos] = useState<string[]>([])
   const [isLoadingRangoMontos, setIsLoadingRangoMontos] = useState(false)
+  // Filtro por Fec_1raAsamb: fechas "YYYY-MM-DD" que trae la tabla elegida.
+  const [selectedFechas1raAsamblea, setSelectedFechas1raAsamblea] = useState<string[]>([])
+  const [fechas1raAsamblea, setFechas1raAsamblea] = useState<string[]>([])
+  const [isLoadingFechas1raAsamblea, setIsLoadingFechas1raAsamblea] = useState(false)
   const [showContacts, setShowContacts] = useState(false)
   const [variableMappings, setVariableMappings] = useState<Record<string, string>>({})
   const [databases, setDatabases] = useState<BigQueryDatabase[]>([])
@@ -284,6 +289,8 @@ export function CampaignForm() {
       setSelectedEstrategias([])
       setRangoMontos([])
       setSelectedRangoMontos([])
+      setFechas1raAsamblea([])
+      setSelectedFechas1raAsamblea([])
       return
     }
 
@@ -329,9 +336,24 @@ export function CampaignForm() {
       setIsLoadingRangoMontos(false)
     }
 
+    const loadFechas1raAsamblea = async () => {
+      setIsLoadingFechas1raAsamblea(true)
+      const response = await getBigQueryFechas1raAsamblea(databaseName)
+
+      if (!response.success || !Array.isArray(response.data)) {
+        setFechas1raAsamblea([])
+        setIsLoadingFechas1raAsamblea(false)
+        return
+      }
+
+      setFechas1raAsamblea(response.data as string[])
+      setIsLoadingFechas1raAsamblea(false)
+    }
+
     loadFrentes()
     loadEstrategias()
     loadRangoMontos()
+    loadFechas1raAsamblea()
   }, [databaseName, source])
 
   const resetContactSelection = () => {
@@ -343,6 +365,7 @@ export function CampaignForm() {
     setSelectedFrentes([])
     setSelectedEstrategias([])
     setSelectedRangoMontos([])
+    setSelectedFechas1raAsamblea([])
     setContactsPage(1)
     setExcelFileName('')
     setExcelWarnings([])
@@ -427,6 +450,7 @@ export function CampaignForm() {
       estrategia: selectedEstrategias.length > 0 ? selectedEstrategias : undefined,
       frente: selectedFrentes.length > 0 ? selectedFrentes : undefined,
       rangoMonto: selectedRangoMontos.length > 0 ? selectedRangoMontos : undefined,
+      fecha1raAsamblea: selectedFechas1raAsamblea.length > 0 ? selectedFechas1raAsamblea : undefined,
       gestionType,
     })
 
@@ -526,6 +550,7 @@ export function CampaignForm() {
               estrategia: selectedEstrategias.length > 0 ? selectedEstrategias : undefined,
               frente: selectedFrentes.length > 0 ? selectedFrentes : undefined,
               rangoMonto: selectedRangoMontos.length > 0 ? selectedRangoMontos : undefined,
+              fecha1raAsamblea: selectedFechas1raAsamblea.length > 0 ? selectedFechas1raAsamblea : undefined,
             }
           : {},
       variableMappings,
@@ -640,7 +665,7 @@ export function CampaignForm() {
               <div className="space-y-2">
                 <p className="text-sm font-medium">Segmentación</p>
                 <p className="text-xs text-muted-foreground">
-                  Filtra la tabla seleccionada por segmento, estrategia y frente
+                  Filtra la tabla seleccionada por segmento, estrategia, frente, rango de monto y fecha de 1ra asamblea
                 </p>
               </div>
 
@@ -714,6 +739,24 @@ export function CampaignForm() {
                     }
                     emptyText="No hay rangos disponibles"
                     options={rangoMontos.map((rangoMontoOption) => ({ value: rangoMontoOption }))}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="fecha-1ra-asamblea">Fecha 1ra Asamblea</Label>
+                  <MultiSelect
+                    id="fecha-1ra-asamblea"
+                    value={selectedFechas1raAsamblea}
+                    onChange={setSelectedFechas1raAsamblea}
+                    disabled={!databaseName || isLoadingFechas1raAsamblea}
+                    placeholder={
+                      !databaseName
+                        ? 'Selecciona una tabla primero'
+                        : isLoadingFechas1raAsamblea
+                          ? 'Cargando fechas...'
+                          : 'Todas'
+                    }
+                    emptyText="La tabla no tiene Fec_1raAsamb"
+                    options={fechas1raAsamblea.map((fecha) => ({ value: fecha, label: formatDate(fecha) }))}
                   />
                 </div>
               </div>

@@ -14,6 +14,7 @@ export async function GET(request: NextRequest) {
   const estrategia = cleanList(params.getAll('estrategia'))
   const frente = cleanList(params.getAll('frente'))
   const rangoMonto = cleanList(params.getAll('rangoMonto'))
+  const fecha1raAsamblea = cleanList(params.getAll('fecha1raAsamblea'))
   const gestionType = params.get('gestionType')?.trim() ?? 'gestion_m0'
 
   if (!tableName) {
@@ -32,6 +33,7 @@ export async function GET(request: NextRequest) {
       estrategia: estrategia.length > 0 ? estrategia : undefined,
       frente: frente.length > 0 ? frente : undefined,
       rangoMonto: rangoMonto.length > 0 ? rangoMonto : undefined,
+      fecha1raAsamblea: fecha1raAsamblea.length > 0 ? fecha1raAsamblea : undefined,
     }
 
     const result = gestionType === 'gestion_cobranza'

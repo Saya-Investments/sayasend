@@ -69,6 +69,7 @@ type CampaignDetail = {
   estrategiaFilter: string | null
   frenteFilter: string | null
   rangoMontoFilter: string | null
+  fecha1raAsambleaFilter?: string | null
   variableMappings: Record<string, string>
   template: { nombre: string; contenido: string } | null
   campaignContacts: CampaignContactLite[]
@@ -149,6 +150,7 @@ export function CampaignDetailView({
             <Field label="Estrategia" value={formatFilterValue(campaign.estrategiaFilter, 'Todas')} />
             <Field label="Frente" value={formatFilterValue(campaign.frenteFilter, 'Todos')} />
             <Field label="Rango Monto" value={formatFilterValue(campaign.rangoMontoFilter, 'Todos')} />
+            <Field label="Fecha 1ra Asamblea" value={formatFilterValue(campaign.fecha1raAsambleaFilter ?? null, 'Todas')} />
             <Field label="Enviada al Bot Educador" value={etapaBotLabel ? 'Sí' : 'No'} />
             {etapaBotLabel && <Field label="Etapa del Bot" value={etapaBotLabel} />}
             <Field
