@@ -5,7 +5,13 @@ import { listBigQueryFechas1raAsamblea } from '@/lib/bigquery'
 export const runtime = 'nodejs'
 
 export async function GET(request: NextRequest) {
-  const tableName = request.nextUrl.searchParams.get('databaseName')?.trim()
+  const params = request.nextUrl.searchParams
+  const tableName = params.get('databaseName')?.trim()
+  // Opcional y repetible (?frente=A&frente=B): acota las fechas a esos frentes.
+  const frente = params
+    .getAll('frente')
+    .map((v) => v.trim())
+    .filter((v) => v.length > 0)
 
   if (!tableName) {
     return NextResponse.json(
@@ -18,7 +24,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const fechas = await listBigQueryFechas1raAsamblea(tableName)
+    const fechas = await listBigQueryFechas1raAsamblea(tableName, frente)
 
     return NextResponse.json({
       success: true,

@@ -324,17 +324,27 @@ export async function listBigQueryRangoMontos(tableName: string): Promise<string
 
 // Fechas distintas de 1ra asamblea en la tabla, como "YYYY-MM-DD" y de la más
 // reciente a la más antigua (las próximas asambleas son las que se filtran).
-export async function listBigQueryFechas1raAsamblea(tableName: string): Promise<string[]> {
+// Si vienen `frentes`, solo se devuelven las fechas que existen para esos
+// frentes (filtro en cascada, como en Excel).
+export async function listBigQueryFechas1raAsamblea(
+  tableName: string,
+  frentes: string[] = [],
+): Promise<string[]> {
   validateTableName(tableName)
+
+  const frenteList = toFilterList(frentes)
+  const frenteClause = frenteList.length > 0 ? 'AND CAST(`Frente` AS STRING) IN UNNEST(@frente)' : ''
+  const params: Record<string, string[]> = frenteList.length > 0 ? { frente: frenteList } : {}
 
   const query = `
     SELECT DISTINCT FORMAT_DATE('%Y-%m-%d', SAFE_CAST(\`Fec_1raAsamb\` AS DATE)) AS fecha
     FROM \`${BIGQUERY_PROJECT_ID}.${BIGQUERY_DATASET_ID}.${tableName}\`
     WHERE SAFE_CAST(\`Fec_1raAsamb\` AS DATE) IS NOT NULL
+      ${frenteClause}
     ORDER BY fecha DESC
   `
 
-  const [rows] = await getBigQueryClient().query({ query })
+  const [rows] = await getBigQueryClient().query({ query, params })
 
   return rows
     .map((row) => {

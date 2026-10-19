@@ -336,25 +336,42 @@ export function CampaignForm() {
       setIsLoadingRangoMontos(false)
     }
 
-    const loadFechas1raAsamblea = async () => {
-      setIsLoadingFechas1raAsamblea(true)
-      const response = await getBigQueryFechas1raAsamblea(databaseName)
-
-      if (!response.success || !Array.isArray(response.data)) {
-        setFechas1raAsamblea([])
-        setIsLoadingFechas1raAsamblea(false)
-        return
-      }
-
-      setFechas1raAsamblea(response.data as string[])
-      setIsLoadingFechas1raAsamblea(false)
-    }
-
     loadFrentes()
     loadEstrategias()
     loadRangoMontos()
-    loadFechas1raAsamblea()
   }, [databaseName, source])
+
+  // Las fechas de 1ra asamblea dependen del frente elegido (cascada, como en
+  // Excel): al cambiar los frentes se recargan y se quitan de la selección las
+  // fechas que ya no existen para esos frentes.
+  useEffect(() => {
+    if (source !== 'bigquery' || !databaseName) {
+      return
+    }
+
+    let cancelled = false
+
+    const loadFechas1raAsamblea = async () => {
+      setIsLoadingFechas1raAsamblea(true)
+      const response = await getBigQueryFechas1raAsamblea(databaseName, selectedFrentes)
+      if (cancelled) return
+
+      const fechas =
+        response.success && Array.isArray(response.data) ? (response.data as string[]) : []
+      setFechas1raAsamblea(fechas)
+      setSelectedFechas1raAsamblea((previous) => {
+        const kept = previous.filter((fecha) => fechas.includes(fecha))
+        return kept.length === previous.length ? previous : kept
+      })
+      setIsLoadingFechas1raAsamblea(false)
+    }
+
+    loadFechas1raAsamblea()
+
+    return () => {
+      cancelled = true
+    }
+  }, [databaseName, source, selectedFrentes])
 
   const resetContactSelection = () => {
     setShowContacts(false)

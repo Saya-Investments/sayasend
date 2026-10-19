@@ -245,8 +245,12 @@ export async function getBigQueryRangoMontos(databaseName: string) {
   return internalApiCall(`/api/bigquery/rango-montos?${queryParams.toString()}`)
 }
 
-// Fechas distintas de Fec_1raAsamb en la tabla ("YYYY-MM-DD").
-export async function getBigQueryFechas1raAsamblea(databaseName: string) {
+// Fechas distintas de Fec_1raAsamb en la tabla ("YYYY-MM-DD"). Con `frentes`,
+// solo las que existen para esos frentes.
+export async function getBigQueryFechas1raAsamblea(databaseName: string, frentes: string[] = []) {
   const queryParams = new URLSearchParams({ databaseName })
+  for (const frente of frentes) {
+    if (frente) queryParams.append('frente', frente)
+  }
   return internalApiCall(`/api/bigquery/fechas-1ra-asamblea?${queryParams.toString()}`)
 }
