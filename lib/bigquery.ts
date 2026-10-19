@@ -325,7 +325,10 @@ export async function listBigQueryRangoMontos(tableName: string): Promise<string
 // Fechas distintas de 1ra asamblea en la tabla, como "YYYY-MM-DD" y de la más
 // reciente a la más antigua (las próximas asambleas son las que se filtran).
 // Si vienen `frentes`, solo se devuelven las fechas que existen para esos
-// frentes (filtro en cascada, como en Excel).
+// frentes (filtro en cascada, como en Excel). Igual que la consulta de
+// contactos, solo mira las filas del ciclo de pago vigente (`mes_corte` igual
+// al ciclo activo de `ciclos_pago`): la tabla guarda un corte por mes y las
+// fechas de otros meses no producirían contactos.
 export async function listBigQueryFechas1raAsamblea(
   tableName: string,
   frentes: string[] = [],
@@ -333,13 +336,21 @@ export async function listBigQueryFechas1raAsamblea(
   validateTableName(tableName)
 
   const frenteList = toFilterList(frentes)
-  const frenteClause = frenteList.length > 0 ? 'AND CAST(`Frente` AS STRING) IN UNNEST(@frente)' : ''
+  const frenteClause = frenteList.length > 0 ? 'AND CAST(src.`Frente` AS STRING) IN UNNEST(@frente)' : ''
   const params: Record<string, string[]> = frenteList.length > 0 ? { frente: frenteList } : {}
 
   const query = `
-    SELECT DISTINCT FORMAT_DATE('%Y-%m-%d', SAFE_CAST(\`Fec_1raAsamb\` AS DATE)) AS fecha
-    FROM \`${BIGQUERY_PROJECT_ID}.${BIGQUERY_DATASET_ID}.${tableName}\`
-    WHERE SAFE_CAST(\`Fec_1raAsamb\` AS DATE) IS NOT NULL
+    WITH ciclo_activo AS (
+      SELECT mes_corte_label
+      FROM \`${BIGQUERY_PROJECT_ID}.${BIGQUERY_DATASET_ID}.ciclos_pago\`
+      WHERE CURRENT_DATE('America/Bogota') BETWEEN fecha_inicio_ciclo AND fecha_fin_ciclo
+      QUALIFY ROW_NUMBER() OVER (ORDER BY fecha_inicio_ciclo DESC) = 1
+    )
+    SELECT DISTINCT FORMAT_DATE('%Y-%m-%d', SAFE_CAST(src.\`Fec_1raAsamb\` AS DATE)) AS fecha
+    FROM \`${BIGQUERY_PROJECT_ID}.${BIGQUERY_DATASET_ID}.${tableName}\` src
+    JOIN ciclo_activo ciclo
+      ON CAST(src.\`mes_corte\` AS STRING) = CAST(ciclo.mes_corte_label AS STRING)
+    WHERE SAFE_CAST(src.\`Fec_1raAsamb\` AS DATE) IS NOT NULL
       ${frenteClause}
     ORDER BY fecha DESC
   `
