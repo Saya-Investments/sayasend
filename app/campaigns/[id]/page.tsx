@@ -26,12 +26,39 @@ function toVariableMappings(value: unknown): Record<string, string> {
 export default async function CampaignDetailPage({ params }: CampaignDetailPageProps) {
   const { id } = await params
 
+  // La contactabilidad no depende de la campaña cargada: se calcula en paralelo.
+  const contactabilityPromise: Promise<CampaignContactability | null> =
+    getCampaignContactability(id).catch((error) => {
+      console.warn('[CampaignDetail] no se pudo calcular contactabilidad:', (error as Error).message)
+      return null
+    })
+
+  // De cada contacto solo se traen las columnas que pinta la tabla. Traer la
+  // fila completa (con personalized_message y todo el cliente) mandaba ~10 MB
+  // al navegador en campañas de ~5.000 contactos y la página no terminaba de cargar.
   const rawCampaign = await prisma.campaign.findUnique({
     where: { id },
     include: {
-      template: true,
+      template: { select: { nombre: true, contenido: true } },
       campaignContacts: {
-        include: { cliente: true },
+        select: {
+          id: true,
+          sendStatus: true,
+          sentAt: true,
+          deliveredAt: true,
+          readAt: true,
+          failedAt: true,
+          failureReason: true,
+          cliente: {
+            select: {
+              id: true,
+              codigoAsociado: true,
+              nombre: true,
+              telefono: true,
+              segmento: true,
+            },
+          },
+        },
         orderBy: { createdAt: 'asc' },
       },
     },
@@ -44,17 +71,6 @@ export default async function CampaignDetailPage({ params }: CampaignDetailPageP
         excluidosBot: Array.isArray(rawCampaign.excluidos_bot)
           ? (rawCampaign.excluidos_bot as unknown as ContactoExcluidoBot[])
           : [],
-        campaignContacts: rawCampaign.campaignContacts.map((cc) => ({
-          ...cc,
-          cliente: {
-            ...cc.cliente,
-            monto: Number(cc.cliente.monto),
-            monto1: cc.cliente.monto1 === null ? null : Number(cc.cliente.monto1),
-            monto2: cc.cliente.monto2 === null ? null : Number(cc.cliente.monto2),
-            monto3: cc.cliente.monto3 === null ? null : Number(cc.cliente.monto3),
-            probabilidad: cc.cliente.probabilidad === null ? null : Number(cc.cliente.probabilidad),
-          },
-        })),
       }
     : null
 
@@ -71,12 +87,7 @@ export default async function CampaignDetailPage({ params }: CampaignDetailPageP
     )
   }
 
-  let contactability: CampaignContactability | null = null
-  try {
-    contactability = await getCampaignContactability(id)
-  } catch (error) {
-    console.warn('[CampaignDetail] no se pudo calcular contactabilidad:', (error as Error).message)
-  }
+  const contactability = await contactabilityPromise
 
   return (
     <AppLayout>
