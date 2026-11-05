@@ -169,6 +169,8 @@ export type PreadmisionEmailData = {
   error?: string
   // Subida a CDV_COL.Preadmision_Bienvenida_Sorteo en esta corrida.
   bigquery?: { filas: number; error: string | null }
+  // CSV del bucket del datalake, si se reescribió en esta corrida.
+  storage?: { archivo: string | null; filas: number; error: string | null }
 }
 
 function escapeHtml(value: string) {
@@ -221,6 +223,15 @@ export async function sendPreadmisionEmail(data: PreadmisionEmailData) {
                 data.bigquery.error
                   ? `no se pudo subir, se reintenta en la próxima corrida. ${escapeHtml(data.bigquery.error)}`
                   : `${data.bigquery.filas} contrato(s) agregados.`
+              }</p>`
+            : ''
+        }
+        ${
+          data.storage && (data.storage.archivo || data.storage.error)
+            ? `<p style="margin: 8px 0 0; font-size: 14px; color: ${data.storage.error ? '#b91c1c' : '#334155'};">Cloud Storage: ${
+                data.storage.error
+                  ? `no se pudo actualizar el CSV, se reintenta en la próxima corrida. ${escapeHtml(data.storage.error)}`
+                  : `${escapeHtml(data.storage.archivo ?? '')} actualizado, ${data.storage.filas} contrato(s) en total.`
               }</p>`
             : ''
         }

@@ -5,6 +5,7 @@ import { desdeTexto, esDiaHabil, proximaAsamblea, hoyEnColombia } from '@/lib/ca
 import { freezeCampaignContacts } from '@/lib/campaign-contacts'
 import { excludeForBot } from '@/lib/exclusiones-bot'
 import { sincronizarSorteoBigQuery, type SincronizacionBigQuery } from '@/lib/preadmision-bigquery'
+import { sincronizarSorteoStorage, type SincronizacionStorage } from '@/lib/preadmision-storage'
 import { prisma } from '@/lib/prisma'
 import { MINIMO_PARA_SORTEAR, semillaDeCorrida, sortear } from '@/lib/sorteo-retadores'
 import type { CampaignContact } from '@/lib/types'
@@ -30,6 +31,7 @@ const FRENTE = 'Admision'
 export type ModoCorrida = 'simular' | 'borrador' | 'enviar'
 
 const SIN_SUBIDA: SincronizacionBigQuery = { filas: 0, error: null }
+const SIN_ARCHIVO: SincronizacionStorage = { archivo: null, filas: 0, error: null }
 
 type Persona = {
   dni: string
@@ -62,8 +64,17 @@ export type ResultadoCorrida = {
   convencional: PersonaResumen[]
   campaignId: string | null
   campaignNombre: string | null
-  // Subida a CDV_COL.Preadmision_Bienvenida_Sorteo (no corre al simular).
+  // Subida a CDV_COL.Preadmision_Bienvenida_Sorteo y al CSV del bucket del
+  // datalake (no corren al simular).
   bigquery: SincronizacionBigQuery
+  storage: SincronizacionStorage
+}
+
+// BigQuery y Cloud Storage llevan cada uno su marca de sincronizado, así que
+// se suben por separado y un fallo en uno no frena al otro.
+export async function sincronizarSorteo() {
+  const [bigquery, storage] = await Promise.all([sincronizarSorteoBigQuery(), sincronizarSorteoStorage()])
+  return { bigquery, storage }
 }
 
 function texto(value: unknown) {
@@ -189,13 +200,14 @@ export async function correrBienvenidaPreadmision(modo: ModoCorrida, hoy = hoyEn
   }
 
   if (!esDiaHabil(desdeTexto(hoy))) {
-    return { ...base, estado: 'no_habil', retadores: [], convencional: [], campaignId: null, campaignNombre: null, bigquery: SIN_SUBIDA }
+    return { ...base, estado: 'no_habil', retadores: [], convencional: [], campaignId: null, campaignNombre: null, bigquery: SIN_SUBIDA, storage: SIN_ARCHIVO }
   }
 
   if (elegibles.length < MINIMO_PARA_SORTEAR) {
-    // Aunque hoy no se sortee, se reintentan las filas que no llegaron a BigQuery.
-    const bigquery = modo === 'simular' ? SIN_SUBIDA : await sincronizarSorteoBigQuery()
-    return { ...base, estado: 'esperando', retadores: [], convencional: [], campaignId: null, campaignNombre: null, bigquery }
+    // Aunque hoy no se sortee, se reintentan las filas que no llegaron a
+    // BigQuery o a Cloud Storage.
+    const sincronizacion = modo === 'simular' ? { bigquery: SIN_SUBIDA, storage: SIN_ARCHIVO } : await sincronizarSorteo()
+    return { ...base, estado: 'esperando', retadores: [], convencional: [], campaignId: null, campaignNombre: null, ...sincronizacion }
   }
 
   const { retadores, convencional } = sortear(elegibles, (p) => p.dni, semilla)
@@ -207,6 +219,7 @@ export async function correrBienvenidaPreadmision(modo: ModoCorrida, hoy = hoyEn
     campaignId: null,
     campaignNombre: null,
     bigquery: SIN_SUBIDA,
+    storage: SIN_ARCHIVO,
   }
 
   if (modo === 'simular') {
@@ -291,9 +304,9 @@ export async function correrBienvenidaPreadmision(modo: ModoCorrida, hoy = hoyEn
     { timeout: 180000, maxWait: 15000 },
   )
 
-  // Después del commit: si BigQuery falla, el sorteo y la campaña ya quedaron
-  // guardados y las filas se suben en la próxima corrida.
-  const bigquery = await sincronizarSorteoBigQuery()
+  // Después del commit: si BigQuery o Cloud Storage fallan, el sorteo y la
+  // campaña ya quedaron guardados y las filas se suben en la próxima corrida.
+  const sincronizacion = await sincronizarSorteo()
 
-  return { ...resultado, campaignId, campaignNombre: nombreCampania, bigquery }
+  return { ...resultado, campaignId, campaignNombre: nombreCampania, ...sincronizacion }
 }

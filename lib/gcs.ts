@@ -4,12 +4,11 @@ import { Storage } from '@google-cloud/storage'
 let storageClient: Storage | null = null
 let cachedBucketName: string | null = null
 
-function getStorage() {
-  if (storageClient) return storageClient
-
-  const rawKey = process.env.GCS_SERVICE_ACCOUNT_KEY
+/** Lee el JSON de un service account guardado en una env var de Vercel. */
+export function parseServiceAccountKey(envName: string) {
+  const rawKey = process.env[envName]
   if (!rawKey) {
-    throw new Error('GCS_SERVICE_ACCOUNT_KEY no está configurada en las env vars')
+    throw new Error(`${envName} no está configurada en las env vars`)
   }
 
   let credentials: { project_id?: string; private_key?: string; client_email?: string }
@@ -23,12 +22,20 @@ function getStorage() {
     }
     credentials = JSON.parse(normalized) as typeof credentials
   } catch (e) {
-    throw new Error('GCS_SERVICE_ACCOUNT_KEY no es un JSON válido: ' + (e as Error).message)
+    throw new Error(`${envName} no es un JSON válido: ` + (e as Error).message)
   }
 
   if (credentials.private_key) {
     credentials.private_key = credentials.private_key.replace(/\\n/g, '\n')
   }
+
+  return credentials
+}
+
+function getStorage() {
+  if (storageClient) return storageClient
+
+  const credentials = parseServiceAccountKey('GCS_SERVICE_ACCOUNT_KEY')
 
   storageClient = new Storage({
     credentials,

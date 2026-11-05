@@ -2,8 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 
 import { hoyEnColombia, proximaAsamblea } from '@/lib/calendario-colombia'
 import { sendPreadmisionEmail } from '@/lib/email'
-import { correrBienvenidaPreadmision, type ModoCorrida } from '@/lib/preadmision-bienvenida'
-import { sincronizarSorteoBigQuery } from '@/lib/preadmision-bigquery'
+import { correrBienvenidaPreadmision, sincronizarSorteo, type ModoCorrida } from '@/lib/preadmision-bienvenida'
 import { MINIMO_PARA_SORTEAR } from '@/lib/sorteo-retadores'
 
 export const runtime = 'nodejs'
@@ -25,7 +24,8 @@ function isAuthorized(request: NextRequest) {
 
 // Vercel llama sin parámetros (= enviar). A mano: ?modo=simular no escribe nada,
 // ?modo=borrador deja la campaña en borrador para revisarla antes de enviar y
-// ?modo=sincronizar solo sube a BigQuery lo pendiente, sin sortear ni avisar.
+// ?modo=sincronizar solo sube lo pendiente a BigQuery y Cloud Storage, sin
+// sortear ni avisar.
 function leerModo(request: NextRequest): ModoCorrida | 'sincronizar' | null {
   const modo = request.nextUrl.searchParams.get('modo') ?? 'enviar'
   return modo === 'simular' || modo === 'borrador' || modo === 'enviar' || modo === 'sincronizar' ? modo : null
@@ -45,8 +45,9 @@ export async function GET(request: NextRequest) {
   }
 
   if (modo === 'sincronizar') {
-    const bigquery = await sincronizarSorteoBigQuery()
-    return NextResponse.json({ success: bigquery.error === null, data: { bigquery } }, { status: bigquery.error ? 500 : 200 })
+    const { bigquery, storage } = await sincronizarSorteo()
+    const ok = bigquery.error === null && storage.error === null
+    return NextResponse.json({ success: ok, data: { bigquery, storage } }, { status: ok ? 200 : 500 })
   }
 
   try {
@@ -65,6 +66,7 @@ export async function GET(request: NextRequest) {
         excluidos: result.excluidos,
         campaignNombre: result.campaignNombre,
         bigquery: result.bigquery,
+        storage: result.storage,
       }).catch((error) => console.error('[PreadmisionBienvenida] No se pudo enviar el correo:', error))
     }
 
