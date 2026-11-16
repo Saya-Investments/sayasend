@@ -4,7 +4,7 @@
 // Este archivo no importa nada a propósito: lo usan tanto la app como los
 // scripts que corren con `node --experimental-strip-types`.
 
-export const PORCENTAJE_RETADOR = 0.4
+export const PORCENTAJE_RETADOR = 0.6
 // Con menos acumulados no se sortea: se espera a que entren más inscritos.
 export const MINIMO_PARA_SORTEAR = 4
 const SEMILLA_BASE = 2026

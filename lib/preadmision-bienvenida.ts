@@ -16,7 +16,7 @@ import type { CampaignContact } from '@/lib/types'
 //    asamblea principal (6to día hábil del mes).
 // 2. Quita a los que ya entraron a un sorteo y a los que no deben ir al bot
 //    (retiro, contrato en Admisión, opt-out).
-// 3. Si quedan al menos MINIMO_PARA_SORTEAR, sortea el 40% (hacia abajo) como
+// 3. Si quedan al menos MINIMO_PARA_SORTEAR, sortea el 60% (hacia abajo) como
 //    retadores: reciben la bienvenida en una campaña marcada para el bot. El
 //    resto queda como convencional y no recibe nada. Si no alcanza, se acumulan
 //    para el día siguiente.
