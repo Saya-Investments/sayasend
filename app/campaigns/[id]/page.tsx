@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react'
 
 import { AppLayout } from '@/components/layout/app-layout'
 import { CampaignDetailView } from '@/components/campaigns/campaign-detail-view'
@@ -20,6 +20,32 @@ function toVariableMappings(value: unknown): Record<string, string> {
 
   return Object.fromEntries(
     Object.entries(value).map(([key, mappedValue]) => [key, String(mappedValue ?? '')]),
+  )
+}
+
+function CampaignNavButton({
+  target,
+  label,
+  icon,
+}: {
+  target: { id: string; nombre: string } | null
+  label: string
+  icon: React.ReactNode
+}) {
+  if (!target) {
+    return (
+      <Button variant="outline" size="icon" disabled aria-label={label}>
+        {icon}
+      </Button>
+    )
+  }
+
+  return (
+    <Link href={`/campaigns/${target.id}`} title={`${label}: ${target.nombre}`}>
+      <Button variant="outline" size="icon" aria-label={`${label}: ${target.nombre}`}>
+        {icon}
+      </Button>
+    </Link>
   )
 }
 
@@ -87,7 +113,23 @@ export default async function CampaignDetailPage({ params }: CampaignDetailPageP
     )
   }
 
-  const contactability = await contactabilityPromise
+  // Vecinas en el mismo orden que la lista de campañas (más reciente primero,
+  // sin las ocultas): la flecha izquierda va a la de arriba en la lista
+  // (más reciente) y la derecha a la de abajo (más antigua).
+  const neighborSelect = { id: true, nombre: true } as const
+  const [newerCampaign, olderCampaign, contactability] = await Promise.all([
+    prisma.campaign.findFirst({
+      where: { oculta: false, createdAt: { gt: campaign.createdAt } },
+      orderBy: { createdAt: 'asc' },
+      select: neighborSelect,
+    }),
+    prisma.campaign.findFirst({
+      where: { oculta: false, createdAt: { lt: campaign.createdAt } },
+      orderBy: { createdAt: 'desc' },
+      select: neighborSelect,
+    }),
+    contactabilityPromise,
+  ])
 
   return (
     <AppLayout>
@@ -104,6 +146,18 @@ export default async function CampaignDetailPage({ params }: CampaignDetailPageP
             <p className="text-muted-foreground mt-1">
               Creada el {new Date(campaign.createdAt).toLocaleDateString()}
             </p>
+          </div>
+          <div className="flex shrink-0 items-center gap-1">
+            <CampaignNavButton
+              target={newerCampaign}
+              label="Campaña anterior"
+              icon={<ChevronLeft className="w-5 h-5" />}
+            />
+            <CampaignNavButton
+              target={olderCampaign}
+              label="Campaña siguiente"
+              icon={<ChevronRight className="w-5 h-5" />}
+            />
           </div>
         </div>
 
