@@ -10,6 +10,13 @@ function normalizePhoneWithPlus(raw: string): string {
   return digits ? `+${digits}` : ''
 }
 
+// JSON no sabe serializar BigInt: los pasa a string en cualquier nivel.
+function toJsonSafe<T>(value: T): T {
+  return JSON.parse(
+    JSON.stringify(value, (_k, v) => (typeof v === 'bigint' ? v.toString() : v)),
+  )
+}
+
 // GET /api/chat/conversations/[phone]/messages?limit=100&offset=0
 // Thread de mensajes de ese teléfono, ordenado asc por tiempo.
 export async function GET(
@@ -30,17 +37,28 @@ export async function GET(
     const limit = Number(url.searchParams.get('limit') ?? 0) || undefined
     const offset = Math.max(Number(url.searchParams.get('offset') ?? 0), 0)
 
+    // Solo las columnas que pinta el hilo. Traer la fila completa incluía
+    // edu_etapa_id / edu_incidencia_id (BigInt, los llena el bot educador),
+    // que rompen JSON.stringify, y raw_meta, que pesa sin usarse.
     const messages = await prisma.chatMessage.findMany({
       where: { phone },
       orderBy: { createdAt: 'asc' },
       ...(limit ? { take: limit } : {}),
       skip: offset,
+      select: {
+        id: true,
+        wamid: true,
+        direction: true,
+        phone: true,
+        messageType: true,
+        textBody: true,
+        templateName: true,
+        createdAt: true,
+        status: true,
+      },
     })
 
-    // BigInt ids no serializan directo a JSON
-    const serialized = messages.map((m) => ({ ...m, id: m.id.toString() }))
-
-    return NextResponse.json({ success: true, data: serialized })
+    return NextResponse.json({ success: true, data: toJsonSafe(messages) })
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown error'
     return NextResponse.json({ success: false, error: message }, { status: 500 })
@@ -129,10 +147,7 @@ export async function POST(
       },
     })
 
-    return NextResponse.json({
-      success: true,
-      data: { ...created, id: created.id.toString() },
-    })
+    return NextResponse.json({ success: true, data: toJsonSafe(created) })
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown error'
     const httpStatus = (error as { httpStatus?: number }).httpStatus ?? 500
